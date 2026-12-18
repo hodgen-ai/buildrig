@@ -1,0 +1,56 @@
+name: "Buildrig Zero-Egress Security Guard"
+description: "Run deterministic Buildrig security checks 100% inside your GitHub Actions runner with native PR annotations, SARIF 2.1.0 output, and optional zero-source metadata sync."
+author: "Hodgen AI"
+branding:
+  icon: "check-circle"
+  color: "blue"
+
+inputs:
+  path:
+    description: "Repository directory to check"
+    required: false
+    default: "."
+  sarif-file:
+    description: "Output path for SARIF 2.1.0 report (upload with github/codeql-action/upload-sarif)"
+    required: false
+    default: "buildrig.sarif"
+  offline:
+    description: "Skip live OSV.dev package tuple checks (100% air-gapped)"
+    required: false
+    default: "false"
+  fail-on-block:
+    description: "Fail the workflow step when Critical or High findings are detected (exit code 1)"
+    required: false
+    default: "true"
+  live-url:
+    description: "Optional live deployment URL to probe after static checks"
+    required: false
+    default: ""
+  metadata-webhook:
+    description: "Send metadata-only summary (finding counts, probeHints, ignore counts; ZERO source code) to Buildrig Calm Inbox"
+    required: false
+    default: "false"
+  buildrig-api-key:
+    description: "Optional Buildrig Bearer key (brig_live_...) used only when metadata-webhook is true"
+    required: false
+    default: ""
+  buildrig-api-url:
+    description: "Buildrig API origin for optional metadata-only webhook"
+    required: false
+    default: "https://buildrig.app"
+
+outputs:
+  verdict:
+    description: "Deterministic verdict (pass, warn, block)"
+  exit-code:
+    description: "Deterministic exit code (0, 1, 2, 3)"
+  findings-count:
+    description: "Number of active security findings"
+  ignored-count:
+    description: "Number of findings suppressed via .buildrigignore"
+  sarif-file:
+    description: "Written SARIF 2.1.0 file path"
+
+runs:
+  using: "node20"
+  main: "action/run.mjs"

@@ -1,0 +1,43 @@
+{
+  "name": "buildrig",
+  "version": "5.0.0",
+  "description": "Local-first deterministic security engine, live deployment probe, SARIF 2.1.0 generator, zero-egress GitHub Action, and stdio MCP server for AI-built web and Python apps.",
+  "license": "MIT",
+  "type": "module",
+  "homepage": "https://buildrig.app",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/hodgen-ai/buildrig.git"
+  },
+  "bin": {
+    "buildrig": "./bin/buildrig.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "action",
+    "action.yml",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "keywords": [
+    "security",
+    "supabase",
+    "rls",
+    "nextjs",
+    "fastapi",
+    "django",
+    "mcp",
+    "sarif",
+    "github-action",
+    "ai-agents",
+    "buildrig"
+  ],
+  "dependencies": {}
+}

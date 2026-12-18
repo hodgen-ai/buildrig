@@ -1,0 +1,23 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Verify CLI version & offline self-check
+        run: |
+          node bin/buildrig.mjs --version
+          node bin/buildrig.mjs check . --offline --json
+      - name: Verify zero-egress GitHub Action locally
+        uses: ./
+        with:
+          offline: "true"
+          sarif-file: buildrig.sarif
