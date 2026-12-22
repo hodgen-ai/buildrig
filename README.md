@@ -1,4 +1,6 @@
-# Buildrig (`v5.0.0`)
+# Flightworthy Scanner (`v5.0.0`)
+
+Formerly Buildrig. The command, configuration names and website address still say `buildrig` in this version.
 
 Open-source (`MIT`), zero-dependency, local-first deterministic security engine, live deployment verifier, SARIF 2.1.0 generator, zero-egress GitHub Action, and zero-token-burn local stdio MCP server for AI-built web and Python apps.
 
@@ -9,19 +11,19 @@ Agent Discovery: https://buildrig.app/llms.txt | https://buildrig.app/.well-know
 
 ```bash
 # Pinned non-interactive scan (Node 20+)
-npx --yes github:hodgen-ai/buildrig#v5.0.0 check --json --include-patches
+npx --yes github:hodgen-ai/flightworthy-scanner#v5.0.0 check --json --include-patches
 
 # 100% offline air-gapped scan
-npx --yes github:hodgen-ai/buildrig#v5.0.0 check --offline --json
+npx --yes github:hodgen-ai/flightworthy-scanner#v5.0.0 check --offline --json
 
 # Apply ONLY safe non-DB patches atomically (exits 0 with pass_partial_safe when human-gated patches are skipped)
-npx --yes github:hodgen-ai/buildrig#v5.0.0 apply --safe --json --with-post-steps
+npx --yes github:hodgen-ai/flightworthy-scanner#v5.0.0 apply --safe --json --with-post-steps
 
 # Verify live production deployment (headers, CORS, /.env, FastAPI/Django/Flask, client JS secrets, honest Supabase table checks)
-npx --yes github:hodgen-ai/buildrig#v5.0.0 probe https://yourapp.com --root . --json
+npx --yes github:hodgen-ai/flightworthy-scanner#v5.0.0 probe https://yourapp.com --root . --json
 
 # Export SARIF 2.1.0 for GitHub Code Scanning
-npx --yes github:hodgen-ai/buildrig#v5.0.0 check --format sarif > buildrig.sarif
+npx --yes github:hodgen-ai/flightworthy-scanner#v5.0.0 check --format sarif > buildrig.sarif
 ```
 
 ## 2. Local Stdio MCP (Zero LLM Token Burn)
@@ -33,18 +35,18 @@ Reads `rootPath` directly from disk instead of serializing repository files into
   "mcpServers": {
     "buildrig": {
       "command": "npx",
-      "args": ["--yes", "github:hodgen-ai/buildrig#v5.0.0", "mcp"]
+      "args": ["--yes", "github:hodgen-ai/flightworthy-scanner#v5.0.0", "mcp"]
     }
   }
 }
 ```
 
-## 3. Zero-Egress GitHub Action (`hodgen-ai/buildrig@v5`)
+## 3. Zero-Egress GitHub Action (`hodgen-ai/flightworthy-scanner@v5`)
 
 Runs 100% inside your own GitHub Actions runner with zero cloud source fetching:
 
 ```yaml
-name: Buildrig Security Guard
+name: Flightworthy Scan
 on:
   pull_request:
   push:
@@ -60,9 +62,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run Buildrig Zero-Egress Check
+      - name: Run Flightworthy Scanner
         id: buildrig
-        uses: hodgen-ai/buildrig@v5
+        uses: hodgen-ai/flightworthy-scanner@v5
         with:
           sarif-file: buildrig.sarif
           fail-on-block: "true"

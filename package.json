@@ -7,7 +7,7 @@
   "homepage": "https://buildrig.app",
   "repository": {
     "type": "git",
-    "url": "https://github.com/hodgen-ai/buildrig.git"
+    "url": "https://github.com/hodgen-ai/flightworthy-scanner.git"
   },
   "bin": {
     "buildrig": "./bin/buildrig.mjs"
