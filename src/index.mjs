@@ -1,10 +1,10 @@
 export {
-  formatBuildrigIgnoreLine,
+  formatBuildsitterIgnoreLine,
   isFindingIgnored,
   isLiveTargetIgnored,
   matchSimpleGlob,
   normalizeRuleAlias,
-  parseBuildrigIgnore,
+  parseBuildsitterIgnore,
 } from "./ignore.mjs";
 export { handleLocalMcpRpc, startStdioMcpServer, STDIO_MCP_TOOLS } from "./mcp-stdio.mjs";
 export { applyLocalPatches } from "./patcher.mjs";

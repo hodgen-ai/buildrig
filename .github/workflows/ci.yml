@@ -14,10 +14,10 @@ jobs:
           node-version: "20"
       - name: Verify CLI version & offline self-check
         run: |
-          node bin/buildrig.mjs --version
-          node bin/buildrig.mjs check . --offline --json
+          node bin/buildsitter.mjs --version
+          node bin/buildsitter.mjs check . --offline --json
       - name: Verify zero-egress GitHub Action locally
         uses: ./
         with:
           offline: "true"
-          sarif-file: buildrig.sarif
+          sarif-file: buildsitter.sarif

@@ -15,7 +15,7 @@ function toSecuritySeverityScore(severity) {
   return "3.0";
 }
 
-export function toSarif210(checkResult, toolVersion = "5.0.0") {
+export function toSarif210(checkResult, toolVersion = "5.1.0") {
   const rulesMap = new Map();
   const results = [];
 
@@ -67,7 +67,7 @@ export function toSarif210(checkResult, toolVersion = "5.0.0") {
       {
         tool: {
           driver: {
-            name: "Buildrig",
+            name: "Buildsitter",
             version: toolVersion,
             informationUri: "https://buildrig.app",
             rules: Array.from(rulesMap.values()),

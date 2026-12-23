@@ -61,7 +61,7 @@ export async function applyLocalPatches({
         },
         actual: git ?? { branch: null, shortSha: null, dirty: false },
         nextStep: git?.branch
-          ? `Switch to ${expectBranch || "the expected branch"} or run 'buildrig check --json --include-patches' on ${git.branch}.`
+          ? `Switch to ${expectBranch || "the expected branch"} or run 'buildsitter check --json --include-patches' on ${git.branch}.`
           : "Initialize or checkout the expected git commit before applying patches.",
       };
     }
@@ -74,6 +74,10 @@ export async function applyLocalPatches({
     maxPatches: 100,
     offline,
   });
+
+  if (scan.coverageStatus === "incomplete") {
+    return { verdict: "error", exitCode: 3, error: "Incomplete scan. No changes applied.", applied: [], failed: [], skippedHumanApproval: [] };
+  }
 
   const explicitTargetSet = new Set(patchIds.filter(Boolean));
   const hasExplicitTargets = explicitTargetSet.size > 0;
@@ -238,7 +242,7 @@ export async function applyLocalPatches({
 
     const nextContent = lines.join("\n");
     if (!dryRun) {
-      const tmp = `${absTarget}.buildrig.tmp.${process.pid}`;
+      const tmp = `${absTarget}.buildsitter.tmp.${process.pid}`;
       fs.writeFileSync(tmp, nextContent, "utf8");
       fs.renameSync(tmp, absTarget);
     }

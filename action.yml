@@ -1,5 +1,5 @@
-name: "Buildrig Zero-Egress Security Guard"
-description: "Run deterministic Buildrig security checks 100% inside your GitHub Actions runner with native PR annotations, SARIF 2.1.0 output, and optional zero-source metadata sync."
+name: "Buildsitter Zero-Egress Security Guard"
+description: "Run deterministic Buildsitter security checks 100% inside your GitHub Actions runner with native PR annotations, SARIF 2.1.0 output, and optional zero-source metadata sync."
 author: "Hodgen AI"
 branding:
   icon: "check-circle"
@@ -13,7 +13,7 @@ inputs:
   sarif-file:
     description: "Output path for SARIF 2.1.0 report (upload with github/codeql-action/upload-sarif)"
     required: false
-    default: "buildrig.sarif"
+    default: "buildsitter.sarif"
   offline:
     description: "Skip live OSV.dev package tuple checks (100% air-gapped)"
     required: false
@@ -27,17 +27,25 @@ inputs:
     required: false
     default: ""
   metadata-webhook:
-    description: "Send metadata-only summary (finding counts, probeHints, ignore counts; ZERO source code) to Buildrig Calm Inbox"
+    description: "Send metadata-only summary (finding counts, probeHints, ignore counts; ZERO source code) to Buildsitter Calm Inbox"
     required: false
     default: "false"
-  buildrig-api-key:
-    description: "Optional Buildrig Bearer key (brig_live_...) used only when metadata-webhook is true"
+  buildsitter-api-key:
+    description: "Optional Buildsitter Bearer key (brig_live_...) used only when metadata-webhook is true"
     required: false
     default: ""
-  buildrig-api-url:
-    description: "Buildrig API origin for optional metadata-only webhook"
+  buildsitter-api-url:
+    description: "Buildsitter API origin for optional metadata-only webhook"
     required: false
     default: "https://buildrig.app"
+  buildrig-api-key:
+    description: "Earlier name for buildsitter-api-key"
+    required: false
+    deprecationMessage: "Use buildsitter-api-key."
+  buildrig-api-url:
+    description: "Earlier name for buildsitter-api-url"
+    required: false
+    deprecationMessage: "Use buildsitter-api-url."
 
 outputs:
   verdict:
@@ -47,7 +55,7 @@ outputs:
   findings-count:
     description: "Number of active security findings"
   ignored-count:
-    description: "Number of findings suppressed via .buildrigignore"
+    description: "Number of findings suppressed via .buildsitterignore"
   sarif-file:
     description: "Written SARIF 2.1.0 file path"
 

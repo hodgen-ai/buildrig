@@ -1,5 +1,5 @@
 /**
- * Canonical `.buildrigignore` parser, matcher, and formatter.
+ * Canonical `.buildsitterignore` parser, matcher, and formatter.
  * Zero external dependencies. Shared identically by CLI, stdio MCP, probe, and GitHub Action.
  */
 
@@ -55,7 +55,7 @@ export function matchSimpleGlob(pattern, candidate) {
   }
 }
 
-export function parseBuildrigIgnore(rawText) {
+export function parseBuildsitterIgnore(rawText) {
   if (!rawText || !String(rawText).trim()) return [];
   const entries = [];
 
@@ -66,8 +66,8 @@ export function parseBuildrigIgnore(rawText) {
     const hashIdx = trimmed.indexOf("#");
     const body = (hashIdx >= 0 ? trimmed.slice(0, hashIdx) : trimmed).trim();
     const reason =
-      (hashIdx >= 0 ? trimmed.slice(hashIdx + 1) : "Ignored in .buildrigignore").trim() ||
-      "Ignored in .buildrigignore";
+      (hashIdx >= 0 ? trimmed.slice(hashIdx + 1) : "Ignored in .buildsitterignore").trim() ||
+      "Ignored in .buildsitterignore";
 
     const tokens = body.split(/\s+/).filter(Boolean);
     if (tokens.length < 2) continue;
@@ -126,11 +126,11 @@ export function findInlineIgnoreReason(fileContent, ruleId, startLine) {
   for (const idx of indices) {
     const line = lines[idx];
     if (!line) continue;
-    const match = /(?:\/\/|#)\s*buildrig-ignore\s+([A-Za-z0-9_:*.-]+)\s*(?::\s*(.+))?$/i.exec(line.trim());
+    const match = /(?:\/\/|#)\s*(?:buildsitter|buildrig)-ignore\s+([A-Za-z0-9_:*.-]+)\s*(?::\s*(.+))?$/i.exec(line.trim());
     if (!match) continue;
     const ignoredRule = normalizeRuleAlias(match[1]);
     if (ignoredRule === "*" || ignoredRule === normRule) {
-      return (match[2] ?? "Inline buildrig-ignore comment").trim();
+      return (match[2] ?? "Inline buildsitter-ignore comment").trim();
     }
   }
   return null;
@@ -138,7 +138,7 @@ export function findInlineIgnoreReason(fileContent, ruleId, startLine) {
 
 export function isFindingIgnored(finding, entries, fileContent) {
   const inline = findInlineIgnoreReason(fileContent, finding.ruleId, finding.line ?? undefined);
-  if (inline) return { ignored: true, reason: `Inline buildrig-ignore: ${inline}` };
+  if (inline) return { ignored: true, reason: `Inline buildsitter-ignore: ${inline}` };
 
   const normRule = normalizeRuleAlias(finding.ruleId);
   const advId = finding.advisoryRef?.id?.toUpperCase();
@@ -150,21 +150,21 @@ export function isFindingIgnored(finding, entries, fileContent) {
   for (const entry of entries) {
     if (entry.kind === "osv") {
       if (advPkg && entry.target === advPkg && (entry.ruleId === "*" || related.has(entry.ruleId) || normRule === entry.ruleId)) {
-        return { ignored: true, reason: `.buildrigignore (${entry.reason})` };
+        return { ignored: true, reason: `.buildsitterignore (${entry.reason})` };
       }
       continue;
     }
     if (entry.kind === "table") {
       if (entry.ruleId === "*" || entry.ruleId === normRule) {
         if (finding.tableName && finding.tableName.toLowerCase() === entry.target) {
-          return { ignored: true, reason: `.buildrigignore (${entry.reason})` };
+          return { ignored: true, reason: `.buildsitterignore (${entry.reason})` };
         }
       }
       continue;
     }
     if (entry.kind === "file") {
       if ((entry.ruleId === "*" || entry.ruleId === normRule) && matchSimpleGlob(entry.target, finding.path)) {
-        return { ignored: true, reason: `.buildrigignore (${entry.reason})` };
+        return { ignored: true, reason: `.buildsitterignore (${entry.reason})` };
       }
     }
   }
@@ -185,16 +185,16 @@ export function isLiveTargetIgnored(entries, kind, target, ruleId) {
   return { ignored: false };
 }
 
-export function formatBuildrigIgnoreLine({ ruleId, target, reason }) {
+export function formatBuildsitterIgnoreLine({ ruleId, target, reason }) {
   const cleanRule = String(ruleId ?? "").trim().replace(/[\r\n#]+/g, "");
   const cleanTarget = String(target ?? "").trim().replace(/[\r\n#]+/g, "");
   const cleanReason = String(reason ?? "").trim().replace(/[\r\n]+/g, " ").slice(0, 180);
 
   if (!cleanRule || !cleanTarget) {
-    throw new Error("Both ruleId and target are required to format a .buildrigignore entry.");
+    throw new Error("Both ruleId and target are required to format a .buildsitterignore entry.");
   }
   if (!cleanReason || cleanReason.length < 3) {
-    throw new Error("A human-confirmed reason (at least 3 characters) is required for every .buildrigignore entry.");
+    throw new Error("A human-confirmed reason (at least 3 characters) is required for every .buildsitterignore entry.");
   }
 
   if (/^osv:/i.test(cleanRule)) {

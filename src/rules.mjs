@@ -18,7 +18,7 @@ const RULE_GUIDES = [
     exampleFix:
       'ALTER TABLE public.checkout_leads ENABLE ROW LEVEL SECURITY;\nDROP POLICY IF EXISTS "owner_select_checkout_leads" ON public.checkout_leads;\nCREATE POLICY "owner_select_checkout_leads" ON public.checkout_leads FOR SELECT TO authenticated USING (user_id = (SELECT auth.uid()));',
     liveVerificationStep:
-      "Apply migration via `supabase db push` (or run in Supabase SQL Editor + `supabase migration repair --status applied <timestamp>`), then run `buildrig probe <url>`.",
+      "Apply migration via `supabase db push` (or run in Supabase SQL Editor + `supabase migration repair --status applied <timestamp>`), then run `buildsitter probe <url>`.",
   },
   {
     ruleId: "SUPA-RLS-0024",
@@ -33,7 +33,7 @@ const RULE_GUIDES = [
     breakingRiskGuidance: "Verify whether a public form submits directly to this table before tightening INSERT policies.",
     exampleFix:
       'CREATE POLICY "owner_insert_orders" ON public.orders FOR INSERT TO authenticated WITH CHECK (user_id = (SELECT auth.uid()));',
-    liveVerificationStep: "Re-run `buildrig check --json` and test form submission in a private window.",
+    liveVerificationStep: "Re-run `buildsitter check --json` and test form submission in a private window.",
   },
   {
     ruleId: "SUPA-RLS-0015",
@@ -61,7 +61,7 @@ const RULE_GUIDES = [
     howToFix: "Move privileged queries to server-only routes using non-NEXT_PUBLIC_ env vars and rotate the key in Supabase.",
     breakingRiskGuidance: "Client components must only use publishable/anon keys or call your authenticated API routes.",
     exampleFix: 'import "server-only";\nconst admin = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);',
-    liveVerificationStep: "Deploy and run `buildrig probe <url>` to confirm zero service_role JWTs appear in built JS chunks.",
+    liveVerificationStep: "Deploy and run `buildsitter probe <url>` to confirm zero service_role JWTs appear in built JS chunks.",
   },
   {
     ruleId: "NEXT-ROUTE-NO-AUTH",
@@ -89,7 +89,7 @@ const RULE_GUIDES = [
     howToFix: "Call auth.getUser() and validate inputs with Zod inside every mutating Server Action.",
     breakingRiskGuidance: "Check if anonymous users legitimately invoke this action before requiring sign-in.",
     exampleFix: '"use server";\nconst { data: { user } } = await (await createServerClient()).auth.getUser();\nif (!user) throw new Error("Unauthorized");',
-    liveVerificationStep: "Re-run `buildrig check --json` and verify signed-in vs signed-out behavior.",
+    liveVerificationStep: "Re-run `buildsitter check --json` and verify signed-in vs signed-out behavior.",
   },
   {
     ruleId: "STRIPE-RAW-BODY",
@@ -117,7 +117,7 @@ const RULE_GUIDES = [
     howToFix: "Rotate the credential in the provider dashboard immediately, move it to server env vars, and remove it from code.",
     breakingRiskGuidance: "Always rotate exposed credentials even after deleting them from source files.",
     exampleFix: "const key = process.env.STRIPE_SECRET_KEY;",
-    liveVerificationStep: "Re-run `buildrig check --json` and `buildrig probe <url>`.",
+    liveVerificationStep: "Re-run `buildsitter check --json` and `buildsitter probe <url>`.",
   },
   {
     ruleId: "CORS-WILDCARD-CREDENTIALS",
@@ -131,7 +131,7 @@ const RULE_GUIDES = [
     howToFix: "Replace `*` with an explicit allowlist of trusted frontend origins.",
     breakingRiskGuidance: "Include both production and staging frontend origins.",
     exampleFix: 'CORSMiddleware(app, allow_origins=["https://yourapp.com"], allow_credentials=True)',
-    liveVerificationStep: "Run `buildrig probe <url>` and confirm corsIssues is empty.",
+    liveVerificationStep: "Run `buildsitter probe <url>` and confirm corsIssues is empty.",
   },
   {
     ruleId: "PY-DEBUG-TRUE",
@@ -145,7 +145,7 @@ const RULE_GUIDES = [
     howToFix: 'Gate debug behind an environment variable defaulting to false (`os.getenv("FLASK_DEBUG", "false").lower() == "true"`).',
     breakingRiskGuidance: "Safe to auto-apply; local developers can set FLASK_DEBUG=true.",
     exampleFix: 'app.run(debug=os.getenv("FLASK_DEBUG", "false").lower() == "true")',
-    liveVerificationStep: "Run `buildrig probe <url>` and confirm debugExposures is empty.",
+    liveVerificationStep: "Run `buildsitter probe <url>` and confirm debugExposures is empty.",
   },
   {
     ruleId: "PY-SQL-INJECTION",
@@ -159,7 +159,7 @@ const RULE_GUIDES = [
     howToFix: "Pass user values via parameterized placeholders (%s, ?, or :param).",
     breakingRiskGuidance: "Keep dynamic column/table identifiers allowlisted.",
     exampleFix: 'cursor.execute("SELECT * FROM users WHERE email = %s", (email,))',
-    liveVerificationStep: "Re-run `buildrig check --json` and test query routes.",
+    liveVerificationStep: "Re-run `buildsitter check --json` and test query routes.",
   },
   {
     ruleId: "FRONTEND-INSECURE-SCRIPT",
@@ -173,7 +173,7 @@ const RULE_GUIDES = [
     howToFix: "Upgrade the script src URL from http:// to https://.",
     breakingRiskGuidance: "Verify the third-party host supports HTTPS.",
     exampleFix: '<script src="https://cdn.example.com/widget.js"></script>',
-    liveVerificationStep: "Re-run `buildrig check --json`.",
+    liveVerificationStep: "Re-run `buildsitter check --json`.",
   },
   {
     ruleId: "CONFIG-BUILD-CHECKS-DISABLED",
@@ -201,7 +201,7 @@ const RULE_GUIDES = [
     howToFix: "Bump the dependency to the highest fixed version and refresh your lockfile.",
     breakingRiskGuidance: "Run typecheck, build, and tests after refreshing lockfiles.",
     exampleFix: '"next": ">=15.5.7"',
-    liveVerificationStep: "Re-run `buildrig check --json` after lockfile refresh.",
+    liveVerificationStep: "Re-run `buildsitter check --json` after lockfile refresh.",
   },
 ];
 

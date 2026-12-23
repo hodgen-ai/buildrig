@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import readline from "node:readline";
-import { formatBuildrigIgnoreLine } from "./ignore.mjs";
+import { formatBuildsitterIgnoreLine } from "./ignore.mjs";
 import { probeLiveUrl } from "./probe.mjs";
 import { getRuleGuide, listRuleGuides } from "./rules.mjs";
 import { checkLocalRepo } from "./scanner.mjs";
@@ -24,12 +24,12 @@ export const STDIO_MCP_TOOLS = [
   {
     name: "probe_live_url",
     description:
-      "Run a zero-auth read-only live check for HTTPS, headers, CORS credentials, /.env, /.git/config, FastAPI/Django/Flask exposures, client JS bundle secret leaks, and honest Supabase table checks. Pass rootPath to auto-read local migrations and .buildrigignore.",
+      "Run a zero-auth read-only live check for HTTPS, headers, CORS credentials, /.env, /.git/config, FastAPI/Django/Flask exposures, client JS bundle secret leaks, and honest Supabase table checks. Pass rootPath to auto-read local migrations and .buildsitterignore.",
     inputSchema: {
       type: "object",
       properties: {
         url: { type: "string", description: "Live public production or preview URL." },
-        rootPath: { type: "string", description: "Optional local repo path to auto-load migrations and .buildrigignore." },
+        rootPath: { type: "string", description: "Optional local repo path to auto-load migrations and .buildsitterignore." },
         tables: { type: "array", items: { type: "string" } },
         supabaseUrl: { type: "string" },
         rlsConfirmedTables: { type: "array", items: { type: "string" } },
@@ -52,14 +52,14 @@ export const STDIO_MCP_TOOLS = [
   {
     name: "add_ignore_rule",
     description:
-      "Format (and optionally append to rootPath/.buildrigignore) a canonical ignore rule. GUARDRAIL: NEVER call this tool to silence a finding without explicit human approval and a user-confirmed reason.",
+      "Format (and optionally append to rootPath/.buildsitterignore) a canonical ignore rule. GUARDRAIL: NEVER call this tool to silence a finding without explicit human approval and a user-confirmed reason.",
     inputSchema: {
       type: "object",
       properties: {
         ruleId: { type: "string" },
         target: { type: "string" },
         reason: { type: "string" },
-        rootPath: { type: "string", description: "Optional repo root; when write=true appends the line to .buildrigignore." },
+        rootPath: { type: "string", description: "Optional repo root; when write=true appends the line to .buildsitterignore." },
         write: { type: "boolean", default: false },
       },
       required: ["ruleId", "target", "reason"],
@@ -81,9 +81,9 @@ export async function handleLocalMcpRpc(rpc) {
       result: {
         protocolVersion,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: "buildrig-local-mcp", version: "5.0.0" },
+        serverInfo: { name: "buildsitter-local-mcp", version: "5.1.0" },
         instructions:
-          "Buildrig local stdio MCP reads rootPath directly off disk with zero token burn. Run check_repo, apply ONLY autoApplySafe=true patches via `buildrig apply --safe --json`, pause for human approval on requiresHumanApproval=true items, and verify live with probe_live_url. NEVER call add_ignore_rule without explicit human confirmation.",
+          "Buildsitter local stdio MCP reads rootPath directly off disk with zero token burn. Run check_repo, apply ONLY autoApplySafe=true patches via `buildsitter apply --safe --json`, pause for human approval on requiresHumanApproval=true items, and verify live with probe_live_url. NEVER call add_ignore_rule without explicit human confirmation.",
       },
     };
   }
@@ -131,10 +131,10 @@ export async function handleLocalMcpRpc(rpc) {
       }
 
       if (name === "add_ignore_rule") {
-        const formatted = formatBuildrigIgnoreLine({ ruleId: args.ruleId, target: args.target, reason: args.reason });
+        const formatted = formatBuildsitterIgnoreLine({ ruleId: args.ruleId, target: args.target, reason: args.reason });
         let written = false;
         if (args.write && args.rootPath) {
-          const ignorePath = path.join(path.resolve(args.rootPath), ".buildrigignore");
+          const ignorePath = path.join(path.resolve(args.rootPath), ".buildsitterignore");
           const existing = fs.existsSync(ignorePath) ? fs.readFileSync(ignorePath, "utf8") : "";
           const prefix = existing && !existing.endsWith("\n") ? "\n" : "";
           fs.writeFileSync(ignorePath, `${existing}${prefix}${formatted.line}\n`, "utf8");
@@ -150,10 +150,10 @@ export async function handleLocalMcpRpc(rpc) {
                 text: JSON.stringify(
                   {
                     ok: true,
-                    file: ".buildrigignore",
+                    file: ".buildsitterignore",
                     written,
                     ...formatted,
-                    guardrail: "Only keep .buildrigignore entries explicitly approved by a human owner.",
+                    guardrail: "Only keep .buildsitterignore entries explicitly approved by a human owner.",
                   },
                   null,
                   2,

@@ -5,7 +5,7 @@ import {
   applyLocalPatches,
   checkLocalRepo,
   discoverLocalRepos,
-  formatBuildrigIgnoreLine,
+  formatBuildsitterIgnoreLine,
   getRuleGuide,
   listRuleGuides,
   probeLiveUrl,
@@ -13,13 +13,13 @@ import {
   toSarif210,
 } from "../src/index.mjs";
 
-const VERSION = "5.0.0";
+const VERSION = "5.1.0";
 
 function printHelp() {
-  console.log(`Buildrig CLI v${VERSION} (MIT) - Local-first deterministic security & live verification
+  console.log(`Buildsitter CLI v${VERSION} (MIT) - Local-first deterministic security & live verification
 
 Commands:
-  buildrig check [path] [flags]        Scan local repo (offline static + optional OSV runtime CVEs)
+  buildsitter check [path] [flags]        Scan local repo (offline static + optional OSV runtime CVEs)
     --json                             Emit compact JSON output
     --format text|json|sarif           Output format (default: text)
     --include-patches                  Include deterministic line-anchored patches (default: true)
@@ -28,7 +28,7 @@ Commands:
     --offline                          Skip OSV.dev network calls (100% air-gapped)
     --verbose-network                  Log narrow outbound OSV package tuple requests to stderr
 
-  buildrig apply [patchId...] [flags]  Apply deterministic patches atomically (defaults to --dry-run)
+  buildsitter apply [patchId...] [flags]  Apply deterministic patches atomically (defaults to --dry-run)
     --safe                             Apply all autoApplySafe=true patches (skips human-gated cleanly, exit 0)
     --write                            Write explicit <patchId> edits to disk (implies human approval)
     --dry-run                          Preview changes without touching disk
@@ -38,23 +38,23 @@ Commands:
     --root <path>                      Target repository root (default: cwd)
     --json                             Emit JSON apply summary
 
-  buildrig probe <url> [flags]         Read-only live URL verification (headers, CORS, secrets, Supabase)
-    --root <path>                      Auto-read local migrations and .buildrigignore
+  buildsitter probe <url> [flags]         Read-only live URL verification (headers, CORS, secrets, Supabase)
+    --root <path>                      Auto-read local migrations and .buildsitterignore
     --key <publishableKey>             Optional public anon/publishable key (never service_role)
     --auth-gated                       Treat clean login-protected app as passing (exit 0)
     --json                             Emit JSON probe output
 
-  buildrig ignore <ruleId> <target> --reason "<reason>" [--root <path>]
-                                       Append a canonical line to .buildrigignore (human approval required)
+  buildsitter ignore <ruleId> <target> --reason "<reason>" [--root <path>]
+                                       Append a canonical line to .buildsitterignore (human approval required)
 
-  buildrig repos [--active 30d] [--dir <path>] [--gh] [--json]
+  buildsitter repos [--active 30d] [--dir <path>] [--gh] [--json]
                                        List recently active local or gh repositories before installing GitHub App
 
-  buildrig hook install|uninstall [--root <path>]
+  buildsitter hook install|uninstall [--root <path>]
                                        Install/remove lightweight <3s offline git pre-push hook
 
-  buildrig rules [ruleId] [--json]     List rule IDs or print a compact remediation guide
-  buildrig mcp                         Start zero-token-burn local stdio MCP server (4 tools)
+  buildsitter rules [ruleId] [--json]     List rule IDs or print a compact remediation guide
+  buildsitter mcp                         Start zero-token-burn local stdio MCP server (4 tools)
 
 Exit codes:
   0 = pass (or apply --safe partial pass)
@@ -95,24 +95,25 @@ function installPrePushHook(rootDir, uninstall = false) {
     throw new Error(`No .git/hooks directory found at ${absRoot}. Run inside a git repository.`);
   }
   const hookPath = path.join(gitHooksDir, "pre-push");
-  const marker = "# buildrig-pre-push-hook";
+  const marker = "# buildsitter-pre-push-hook";
+  const isOurs = () => /^# (?:buildsitter|buildrig)-pre-push-hook$/m.test(fs.readFileSync(hookPath, "utf8"));
 
   if (uninstall) {
-    if (fs.existsSync(hookPath) && fs.readFileSync(hookPath, "utf8").includes(marker)) {
+    if (fs.existsSync(hookPath) && isOurs()) {
       fs.unlinkSync(hookPath);
       return { action: "uninstalled", hookPath };
     }
     return { action: "not_installed", hookPath };
   }
 
-  if (fs.existsSync(hookPath) && !fs.readFileSync(hookPath, "utf8").includes(marker)) {
-    throw new Error(`Existing pre-push hook found at ${hookPath}. Add 'buildrig check --offline' manually to avoid overwriting.`);
+  if (fs.existsSync(hookPath) && !isOurs()) {
+    throw new Error(`Existing pre-push hook found at ${hookPath}. Add 'buildsitter check --offline' manually to avoid overwriting.`);
   }
 
   const script = `#!/usr/bin/env sh
 ${marker}
-# Runs offline static Buildrig security checks (<3s). Bypass anytime with standard: git push --no-verify
-buildrig check --offline
+# Runs offline static Buildsitter security checks (<3s). Bypass anytime with standard: git push --no-verify
+buildsitter check --offline
 `;
   fs.writeFileSync(hookPath, script, { mode: 0o755 });
   return { action: "installed", hookPath };
@@ -163,8 +164,9 @@ async function main() {
       console.log(JSON.stringify(res, null, 2));
     } else {
       console.log(
-        `Buildrig v${VERSION} | ${res.repoName} | ${res.verdict.toUpperCase()} | ${res.filesScanned} files, ${res.packagesChecked} pkgs (${res.durationMs}ms)`,
+        `Buildsitter v${VERSION} | ${res.repoName} | ${res.verdict.toUpperCase()} | ${res.filesScanned}/${res.fileCoverage?.listed ?? "?"} files, ${res.packagesChecked}/${res.packagesListed} package versions (${res.advisoryStatus}, ${res.durationMs}ms)`,
       );
+      if (res.coverageStatus === "incomplete") console.error("Incomplete review. Check file sizes, links, read permissions and advisory access.");
       if (res.findings.length === 0) {
         console.log("  0 security findings.");
       } else {
@@ -208,7 +210,7 @@ async function main() {
       console.error(`Next step: ${res.nextStep}`);
     } else {
       console.log(
-        `Buildrig apply (${res.dryRun ? "dry-run" : res.verdict}): ${res.applied.length} applied, ${res.skippedHumanApproval.length} skipped (human approval), ${res.failed.length} failed.`,
+        `Buildsitter apply (${res.dryRun ? "dry-run" : res.verdict}): ${res.applied.length} applied, ${res.skippedHumanApproval.length} skipped (human approval), ${res.failed.length} failed.`,
       );
     }
     process.exit(res.exitCode);
@@ -218,7 +220,7 @@ async function main() {
     const pos = positionalArgs(rest, ["--root", "--key"]);
     const url = pos[0];
     if (!url) {
-      console.error("Usage: buildrig probe <https://yourapp.com> [--root .] [--json]");
+      console.error("Usage: buildsitter probe <https://yourapp.com> [--root .] [--json]");
       process.exit(3);
     }
     const res = await probeLiveUrl(url, {
@@ -229,7 +231,7 @@ async function main() {
     if (hasFlag(rest, "--json")) {
       console.log(JSON.stringify(res, null, 2));
     } else {
-      console.log(`Buildrig Live Probe | ${res.url} | ${res.probeState} (${res.verdict.toUpperCase()})`);
+      console.log(`Buildsitter Live Probe | ${res.url} | ${res.probeState} (${res.verdict.toUpperCase()})`);
       if (res.missingHeaders.length > 0) console.log(`  Missing headers: ${res.missingHeaders.join(", ")}`);
       if (res.exposedPaths.length > 0) console.log(`  Exposed paths: ${res.exposedPaths.join(", ")}`);
       if (res.leakedBundleSecrets.length > 0) console.log(`  Leaked bundle secrets: ${res.leakedBundleSecrets.length}`);
@@ -248,11 +250,11 @@ async function main() {
     const reason = getFlagValue(rest, "--reason");
     const rootDir = path.resolve(getFlagValue(rest, "--root") || process.cwd());
     if (!ruleId || !target || !reason) {
-      console.error('Usage: buildrig ignore <ruleId> <target> --reason "<human-confirmed reason>"');
+      console.error('Usage: buildsitter ignore <ruleId> <target> --reason "<human-confirmed reason>"');
       process.exit(3);
     }
-    const formatted = formatBuildrigIgnoreLine({ ruleId, target, reason });
-    const ignorePath = path.join(rootDir, ".buildrigignore");
+    const formatted = formatBuildsitterIgnoreLine({ ruleId, target, reason });
+    const ignorePath = path.join(rootDir, ".buildsitterignore");
     const existing = fs.existsSync(ignorePath) ? fs.readFileSync(ignorePath, "utf8") : "";
     const prefix = existing && !existing.endsWith("\n") ? "\n" : "";
     fs.writeFileSync(ignorePath, `${existing}${prefix}${formatted.line}\n`, "utf8");
@@ -284,7 +286,7 @@ async function main() {
     const sub = rest[0];
     const rootDir = getFlagValue(rest, "--root") || process.cwd();
     if (sub !== "install" && sub !== "uninstall") {
-      console.error("Usage: buildrig hook install|uninstall [--root <path>]");
+      console.error("Usage: buildsitter hook install|uninstall [--root <path>]");
       process.exit(3);
     }
     const out = installPrePushHook(rootDir, sub === "uninstall");
@@ -310,7 +312,7 @@ async function main() {
     process.exit(0);
   }
 
-  console.error(`Unknown command '${cmd}'. Run 'buildrig --help'.`);
+  console.error(`Unknown command '${cmd}'. Run 'buildsitter --help'.`);
   process.exit(3);
 }
 

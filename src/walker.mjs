@@ -36,7 +36,7 @@ const BINARY_EXTS = new Set([
 ]);
 
 const INSPECTABLE_EXT_RE = /\.(?:ts|tsx|js|jsx|mjs|cjs|mts|cts|py|sql|vue|svelte|astro|html|htm|toml|yaml|yml|json|go|rs|tf|env)$/i;
-const INSPECTABLE_BASENAME_RE = /^(?:\.buildrigignore|package\.json|pnpm-lock\.yaml|package-lock\.json|yarn\.lock|bun\.lock|pyproject\.toml|uv\.lock|poetry\.lock|requirements[^/]*\.txt|go\.mod|Cargo\.lock|vercel\.json|wrangler\.toml|next\.config\.[cm]?[jt]s|\.env(?:\.[^/]+)?)$/i;
+const INSPECTABLE_BASENAME_RE = /^(?:\.(?:buildsitter|buildrig)ignore|package\.json|pnpm-lock\.yaml|package-lock\.json|yarn\.lock|bun\.lock|pyproject\.toml|uv\.lock|poetry\.lock|requirements[^/]*\.txt|go\.mod|Cargo\.lock|vercel\.json|wrangler\.toml|next\.config\.[cm]?[jt]s|\.env(?:\.[^/]+)?)$/i;
 
 function runGit(cwd, args) {
   try {
@@ -114,8 +114,13 @@ function isLikelyBinary(buf) {
  */
 export function walkLocalRepo(rootDir, options = {}) {
   const absRoot = path.resolve(rootDir);
-  const maxFiles = options.maxFiles ?? 400;
-  const maxFileBytes = options.maxFileBytes ?? 350_000;
+  const maxFiles = options.maxFiles ?? Infinity;
+  const maxFileBytes = options.maxFileBytes ?? 4 * 1024 * 1024;
+  const maxBytes = options.maxBytes ?? 256 * 1024 * 1024;
+  let bytes = 0;
+  let listed = 0;
+  let unreadableDirs = 0;
+  const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
   const gitignorePatterns = parseGitignoreSimple(absRoot);
 
   // Determine git-tracked .env files so we catch committed .env files without scanning untracked local secrets
@@ -129,14 +134,14 @@ export function walkLocalRepo(rootDir, options = {}) {
 
   const allPaths = [];
   const files = [];
-  let buildrigignore = "";
+  let buildsitterignore = "";
 
-  function walk(dir, depth) {
-    if (depth > 10 || allPaths.length >= 6000) return;
+  function walk(dir) {
     let entries;
     try {
       entries = fs.readdirSync(dir, { withFileTypes: true });
     } catch {
+      unreadableDirs++;
       return;
     }
 
@@ -147,15 +152,15 @@ export function walkLocalRepo(rootDir, options = {}) {
       if (ent.isDirectory()) {
         if (IGNORED_DIRS.has(ent.name)) continue;
         if (isIgnoredBySimpleGitignore(rel, gitignorePatterns)) continue;
-        walk(full, depth + 1);
+        walk(full);
         continue;
       }
 
-      if (!ent.isFile()) continue;
+      if (!ent.isFile() && !ent.isSymbolicLink()) continue;
 
-      if (rel === ".buildrigignore") {
+      if ((rel === ".buildsitterignore" || rel === ".buildrigignore") && ent.isFile()) {
         try {
-          buildrigignore = fs.readFileSync(full, "utf8");
+          buildsitterignore += `${fs.readFileSync(full, "utf8")}\n`;
         } catch {}
         continue;
       }
@@ -174,28 +179,33 @@ export function walkLocalRepo(rootDir, options = {}) {
 
       allPaths.push(rel);
 
-      if (files.length >= maxFiles) continue;
       if (!INSPECTABLE_EXT_RE.test(ent.name) && !INSPECTABLE_BASENAME_RE.test(ent.name)) continue;
+      listed++;
+      if (ent.isSymbolicLink() || files.length >= maxFiles) continue;
 
       try {
         const st = fs.statSync(full);
-        if (st.size > maxFileBytes) continue;
+        if (st.size > maxFileBytes || st.size + bytes > maxBytes) continue;
         const buf = fs.readFileSync(full);
-        if (isLikelyBinary(buf)) continue;
-        files.push({ path: rel, content: buf.toString("utf8") });
+        if (buf.length !== st.size || isLikelyBinary(buf)) continue;
+        const content = decoder.decode(buf);
+        if (content.startsWith("version https://git-lfs.github.com/spec/v1")) continue;
+        files.push({ path: rel, content });
+        bytes += buf.length;
       } catch {
         // skip unreadable
       }
     }
   }
 
-  walk(absRoot, 0);
+  walk(absRoot);
 
   return {
+    fileCoverage: { read: files.length, listed, unreadableDirs },
     rootDir: absRoot,
     repoName: path.basename(absRoot),
     git: readGitState(absRoot),
-    buildrigignore,
+    buildsitterignore,
     allPaths,
     files,
   };

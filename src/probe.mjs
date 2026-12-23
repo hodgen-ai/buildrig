@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 import dns from "node:dns/promises";
 import net from "node:net";
-import { isLiveTargetIgnored, parseBuildrigIgnore } from "./ignore.mjs";
+import { isLiveTargetIgnored, parseBuildsitterIgnore } from "./ignore.mjs";
 import { extractProbeHints } from "./scanner.mjs";
 import { walkLocalRepo } from "./walker.mjs";
 
@@ -78,7 +78,7 @@ async function safeFetch(url, { fetchImpl, timeoutMs = 4500, maxBytes = 200_000,
       redirect: "follow",
       signal: controller.signal,
       headers: {
-        "User-Agent": "Buildrig-CLI-Probe/5.0 (+https://buildrig.app)",
+        "User-Agent": "Buildsitter-CLI-Probe/5.0 (+https://buildrig.app)",
         Accept: "text/html,application/json,text/plain;q=0.9,*/*;q=0.8",
         ...headers,
       },
@@ -143,24 +143,24 @@ export async function probeLiveUrl(rawUrl, options = {}) {
   const parsed = validateProbeUrl(rawUrl);
   if (!options.skipDnsCheck) await assertPublicDns(parsed.hostname);
 
-  // Auto-load local migrations & .buildrigignore when rootPath is supplied
-  let buildrigignore = options.buildrigignore ?? "";
+  // Auto-load local migrations & .buildsitterignore when rootPath is supplied
+  let buildsitterignore = options.buildsitterignore ?? "";
   let tables = [...(options.tables ?? [])];
   let rlsConfirmedTables = [...(options.rlsConfirmedTables ?? [])];
   let supabaseUrl = options.supabaseUrl ?? null;
 
   if (options.rootPath) {
     const walked = walkLocalRepo(options.rootPath, { maxFiles: 200 });
-    buildrigignore = [walked.buildrigignore, buildrigignore].filter(Boolean).join("\n");
+    buildsitterignore = [walked.buildsitterignore, buildsitterignore].filter(Boolean).join("\n");
     const hints = extractProbeHints(walked.files);
     if (!supabaseUrl && hints.supabaseUrl) supabaseUrl = hints.supabaseUrl;
     tables = Array.from(new Set([...tables, ...hints.tables]));
     rlsConfirmedTables = Array.from(new Set([...rlsConfirmedTables, ...hints.rlsConfirmedTables]));
   }
 
-  const ignoreEntries = parseBuildrigIgnore(buildrigignore);
+  const ignoreEntries = parseBuildsitterIgnore(buildsitterignore);
   const customHeaders = options.headers ?? {};
-  const probeOrigin = "https://evil.buildrig-probe.invalid";
+  const probeOrigin = "https://evil.buildsitter-probe.invalid";
 
   const mainRes = await safeFetch(parsed.toString(), {
     fetchImpl,
@@ -209,7 +209,7 @@ export async function probeLiveUrl(rawUrl, options = {}) {
     });
   }
 
-  const noncePath = `/__buildrig_404_probe_${crypto.randomBytes(4).toString("hex")}`;
+  const noncePath = `/__buildsitter_404_probe_${crypto.randomBytes(4).toString("hex")}`;
   const [envRes, gitRes, openapiRes, docsRes, debugRes] = await Promise.all([
     safeFetch(`${finalParsed.origin}/.env`, { fetchImpl, timeoutMs: 3000, maxBytes: 8000, headers: customHeaders }),
     safeFetch(`${finalParsed.origin}/.git/config`, { fetchImpl, timeoutMs: 3000, maxBytes: 8000, headers: customHeaders }),

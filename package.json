@@ -1,16 +1,17 @@
 {
-  "name": "buildrig",
-  "version": "5.0.0",
+  "name": "buildsitter",
+  "version": "5.1.0",
   "description": "Local-first deterministic security engine, live deployment probe, SARIF 2.1.0 generator, zero-egress GitHub Action, and stdio MCP server for AI-built web and Python apps.",
   "license": "MIT",
   "type": "module",
   "homepage": "https://buildrig.app",
   "repository": {
     "type": "git",
-    "url": "https://github.com/hodgen-ai/flightworthy-scanner.git"
+    "url": "https://github.com/hodgen-ai/buildsitter-scanner.git"
   },
   "bin": {
-    "buildrig": "./bin/buildrig.mjs"
+    "buildsitter": "./bin/buildsitter.mjs",
+    "buildrig": "./bin/buildsitter.mjs"
   },
   "exports": {
     ".": "./src/index.mjs"
@@ -37,7 +38,7 @@
     "sarif",
     "github-action",
     "ai-agents",
-    "buildrig"
+    "buildsitter"
   ],
   "dependencies": {}
 }

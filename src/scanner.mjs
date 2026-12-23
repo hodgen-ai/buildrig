@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import { isFindingIgnored, parseBuildrigIgnore } from "./ignore.mjs";
+import { isFindingIgnored, parseBuildsitterIgnore } from "./ignore.mjs";
+import { queryAdvisories } from "./advisory-pages.mjs";
 import { walkLocalRepo } from "./walker.mjs";
 
 export const EMPTY_FILE_SHA256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
@@ -409,57 +410,30 @@ export function parseManifestDependencies(files) {
 }
 
 async function queryOsvBatch(deps, { fetchImpl = fetch, verboseNetwork = false } = {}) {
-  if (deps.length === 0) return [];
-  const batch = deps.slice(0, 80);
-  const queries = batch.map((d) => ({
-    package: { name: d.name, ecosystem: d.ecosystem },
-    version: d.version,
-  }));
-
-  if (verboseNetwork) {
-    process.stderr.write(`[buildrig network] POST https://api.osv.dev/v1/querybatch (${queries.length} package tuples, zero source code)\n`);
+  if (verboseNetwork && deps.length) {
+    process.stderr.write(`[buildsitter network] OSV query batches for ${deps.length} package tuples, zero source code\n`);
   }
-
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
-    const res = await fetchImpl("https://api.osv.dev/v1/querybatch", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ queries }),
-      signal: controller.signal,
+  const rows = await queryAdvisories(deps, fetchImpl);
+  const findings = [];
+  for (const {dep, ids} of rows) {
+    if (ids.size === 0) continue;
+    const vulnIds = [...ids];
+    findings.push({
+      ruleId: vulnIds[0],
+      severity: "high",
+      category: "deps",
+      path: dep.filePath,
+      line: 1,
+      message: `Runtime package ${dep.name}@${dep.version} (${dep.ecosystem}) matches ${vulnIds.length} OSV advisory(ies): ${vulnIds.slice(0, 3).join(", ")}.`,
+      advisoryRef: {
+        id: vulnIds[0],
+        packageName: dep.name,
+        installedVersion: dep.version,
+        relatedVulnIds: vulnIds,
+      },
     });
-    clearTimeout(timer);
-    if (!res.ok) return [];
-    const data = await res.json();
-    const findings = [];
-    const results = Array.isArray(data?.results) ? data.results : [];
-
-    for (let i = 0; i < results.length; i += 1) {
-      const vulns = results[i]?.vulns;
-      if (!Array.isArray(vulns) || vulns.length === 0) continue;
-      const dep = batch[i];
-      const top = vulns[0];
-      const vulnIds = vulns.map((v) => String(v.id ?? "")).filter(Boolean);
-      findings.push({
-        ruleId: String(top.id || "OSV-RUNTIME-CVE"),
-        severity: "high",
-        category: "deps",
-        path: dep.filePath,
-        line: 1,
-        message: `Runtime package ${dep.name}@${dep.version} (${dep.ecosystem}) matches ${vulnIds.length} OSV advisory(ies): ${vulnIds.slice(0, 3).join(", ")}.`,
-        advisoryRef: {
-          id: String(top.id || "OSV-RUNTIME-CVE"),
-          packageName: dep.name,
-          installedVersion: dep.version,
-          relatedVulnIds: vulnIds,
-        },
-      });
-    }
-    return findings;
-  } catch {
-    return [];
   }
+  return {findings, checked:rows.filter(row=>row.complete).length};
 }
 
 // =========================================================================
@@ -548,7 +522,7 @@ function buildPatchForFinding(f, findingId, files, fileMap, timestampSlug) {
 
     const migrationPath = `supabase/migrations/${timestampSlug}_lock_${f.tableName}.sql`;
     const sqlBody = [
-      `-- Idempotent Buildrig RLS migration for public.${f.tableName}`,
+      `-- Idempotent Buildsitter RLS migration for public.${f.tableName}`,
       "BEGIN;",
       `ALTER TABLE public.${f.tableName} ENABLE ROW LEVEL SECURITY;`,
       `DROP POLICY IF EXISTS "authenticated_owner_read_${f.tableName}" ON public.${f.tableName};`,
@@ -573,7 +547,7 @@ function buildPatchForFinding(f, findingId, files, fileMap, timestampSlug) {
       breakingRiskNote,
       postApplySteps: [
         `Apply SQL via 'supabase db push' (or if pasted in Supabase SQL Editor, run 'supabase migration repair --status applied ${timestampSlug}')`,
-        "Run 'buildrig probe <your-live-url>' to verify table protection",
+        "Run 'buildsitter probe <your-live-url>' to verify table protection",
       ],
     };
   }
@@ -634,26 +608,28 @@ function buildPatchForFinding(f, findingId, files, fileMap, timestampSlug) {
 export async function checkLocalRepo(options = {}) {
   const t0 = Date.now();
   let files = options.files ?? null;
+  let fileCoverage = null;
   let git = options.git ?? null;
   let repoName = options.repoName ?? "workspace";
-  let buildrigignore = options.buildrigignore ?? "";
+  let buildsitterignore = options.buildsitterignore ?? "";
 
   if (!files && options.rootPath) {
-    const walked = walkLocalRepo(options.rootPath, { maxFiles: options.maxFiles ?? 400 });
+    const walked = walkLocalRepo(options.rootPath, { maxFiles: options.maxFiles });
+    fileCoverage = walked.fileCoverage;
     files = walked.files;
     git = walked.git;
     repoName = options.repoName ?? walked.repoName;
-    buildrigignore = [walked.buildrigignore, buildrigignore].filter(Boolean).join("\n");
+    buildsitterignore = [walked.buildsitterignore, buildsitterignore].filter(Boolean).join("\n");
   }
 
   files = files ?? [];
   const fileMap = new Map(files.map((f) => [f.path, f.content]));
-  const ignoreEntries = parseBuildrigIgnore(buildrigignore);
+  const ignoreEntries = parseBuildsitterIgnore(buildsitterignore);
   const probeHints = extractProbeHints(files);
 
   const rawDeps = parseManifestDependencies(files);
-  const osvFindings = options.offline
-    ? []
+  const { findings: osvFindings, checked } = options.offline
+    ? { findings: [], checked: 0 }
     : await queryOsvBatch(rawDeps, {
         fetchImpl: options.fetchImpl ?? fetch,
         verboseNetwork: Boolean(options.verboseNetwork),
@@ -718,8 +694,10 @@ export async function checkLocalRepo(options = {}) {
   const truncatedPatchesCount = Math.max(0, allPatches.length - patches.length);
 
   const hasBlocker = findings.some((f) => f.severity === "critical" || f.severity === "high");
-  const verdict = hasBlocker ? "block" : findings.length > 0 ? "warn" : "pass";
-  const exitCode = hasBlocker ? 1 : findings.length > 0 ? 2 : 0;
+  const missingFiles = !files.length || (fileCoverage && (fileCoverage.unreadableDirs > 0 || fileCoverage.read !== fileCoverage.listed));
+  const incomplete = Boolean(missingFiles || (!options.offline && checked < rawDeps.length));
+  const verdict = hasBlocker ? "block" : incomplete ? "error" : findings.length > 0 ? "warn" : "pass";
+  const exitCode = hasBlocker ? 1 : incomplete ? 3 : findings.length > 0 ? 2 : 0;
 
   return {
     verdict,
@@ -727,7 +705,11 @@ export async function checkLocalRepo(options = {}) {
     git,
     repoName,
     filesScanned: files.length,
-    packagesChecked: rawDeps.length,
+    fileCoverage,
+    packagesChecked: checked,
+    packagesListed: rawDeps.length,
+    advisoryStatus: options.offline ? "offline" : checked === rawDeps.length ? "complete" : "partial",
+    coverageStatus: incomplete ? "incomplete" : !fileCoverage ? "provided_files" : options.offline ? "offline" : "full",
     findings,
     patches,
     unpatchableCriticalFindingIds,
